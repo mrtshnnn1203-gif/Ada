@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kayıp Ada: Gölge ve Kaçış</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  body {
+    background: #0b130e;
+    color: #f0ece1;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  #game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD Üst Bar */
+  #hud-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hud-panel {
+    background: rgba(15, 25, 19, 0.85);
+    border: 1px solid rgba(180, 155, 100, 0.4);
+    border-radius: 10px;
+    padding: 8px 12px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-bg {
+    width: 110px;
+    height: 10px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.15s ease;
+  }
+  #hp-fill { background: linear-gradient(90deg, #c0392b, #e74c3c); width: 100%; }
+  #stamina-fill { background: linear-gradient(90deg, #d35400, #f39c12); width: 100%; }
+
+  #stage-info {
+    text-align: center;
+    min-width: 160px;
+  }
+  #stage-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f1c40f;
+    letter-spacing: 0.5px;
+  }
+  #objective-text {
+    font-size: 12px;
+    color: #d5dec8;
+    margin-top: 2px;
+  }
+  #inventory-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .inv-badge {
+    background: rgba(255,255,255,0.08);
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+
+  #hud-controls {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .icon-btn {
+    background: rgba(20, 32, 24, 0.9);
+    color: #f0ece1;
+    border: 1px solid rgba(180, 155, 100, 0.5);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .icon-btn:active { transform: scale(0.95); }
+  .icon-btn:hover { background: rgba(40, 62, 48, 0.95); }
+
+  /* Bilgilendirme Mesajı */
+  #toast {
+    position: absolute;
+    top: 85px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 22, 18, 0.92);
+    border: 1px solid #f1c40f;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 15;
+    text-align: center;
+    max-width: 90%;
+  }
+
+  /* Dokunmatik Kontroller (Mobil & Tablet) */
+  #touch-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+  }
+  #joystick-zone {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #joystick-knob {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #f1c40f, #b7950b);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+    transform: translate(0px, 0px);
+    pointer-events: none;
+  }
+  #action-buttons {
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+  .action-row {
+    display: flex;
+    gap: 12px;
+  }
+  .touch-btn {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(20, 35, 26, 0.82);
+    border: 2px solid rgba(241, 196, 15, 0.55);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    cursor: pointer;
+  }
+  .touch-btn:active, .touch-btn.active {
+    background: rgba(241, 196, 15, 0.35);
+    transform: scale(0.93);
+  }
+  .touch-btn span { font-size: 18px; margin-bottom: 2px; }
+
+  /* Tam Ekran Modallar (Başlangıç, Hapishane, Bölüm Sonu, Oyun Bitti) */
+  .overlay-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 14, 10, 0.92);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 16px;
+  }
+  .modal-card {
+    background: linear-gradient(160deg, #16241b, #0e1712);
+    border: 2px solid rgba(212, 175, 55, 0.5);
+    border-radius: 16px;
+    max-width: 540px;
+    width: 100%;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.8);
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .modal-card h1 {
+    font-size: 26px;
+    color: #f1c40f;
+    margin-bottom: 10px;
+  }
+  .modal-card h2 {
+    font-size: 22px;
+    color: #e74c3c;
+    margin-bottom: 8px;
+  }
+  .modal-card p {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #d5dec8;
+    margin-bottom: 14px;
+  }
+  .rules-box {
+    background: rgba(0,0,0,0.35);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: left;
+    font-size: 13px;
+    color: #cfd8c3;
+    margin-bottom: 18px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .rules-box li {
+    margin-left: 18px;
+    margin-bottom: 6px;
+  }
+  .primary-btn {
+    background: linear-gradient(135deg, #d4ac0d, #f39c12);
+    color: #111;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 26px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(243, 156, 18, 0.4);
+    transition: transform 0.15s;
+    width: 100%;
+    max-width: 280px;
+  }
+  .primary-btn:hover { transform: translateY(-2px); }
+  .primary-btn:active { transform: scale(0.97); }
+
+  /* Hapishane Kaçış Taktikleri */
+  .tactic-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .tactic-btn {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(241, 196, 15, 0.4);
+    border-radius: 10px;
+    padding: 12px;
+    color: #f0ece1;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .tactic-btn:hover { background: rgba(241, 196, 15, 0.15); }
+  .tactic-title {
+    font-weight: 700;
+    font-size: 15px;
+    color: #f1c40f;
+    margin-bottom: 3px;
+  }
+  .tactic-desc {
+    font-size: 12px;
+    color: #bdc7b2;
+  }
+
+  /* Mini Oyun Alanı */
+  #minigame-area {
+    margin-top: 14px;
+    background: rgba(0,0,0,0.45);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .mg-bar-wrap {
+    width: 100%;
+    height: 26px;
+    background: #1c2822;
+    border-radius: 13px;
+    position: relative;
+    overflow: hidden;
+    margin: 14px 0;
+    border: 1px solid #445;
+  }
+  .mg-target {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(46, 204, 113, 0.55);
+    border-left: 2px solid #2ecc71;
+    border-right: 2px solid #2ecc71;
+  }
+  .mg-cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: #f1c40f;
+    box-shadow: 0 0 8px #f1c40f;
+  }
+  .hidden { display: none !important; }
+
+  @media (max-width: 600px) {
+    .bar-bg { width: 80px; }
+    #stage-title { font-size: 13px; }
+    #objective-text { font-size: 11px; }
+    .touch-btn { width: 58px; height: 58px; font-size: 11px; }
+    #joystick-zone { width: 115px; height: 115px; bottom: 18px; left: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Üst Bilgi Paneli -->
+  <div id="hud-top">
+    <div class="hud-panel">
+      <div class="bar-row">
+        <span>❤️ Can</span>
+        <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-row">
+        <span>⚡ Enerji</span>
+        <div class="bar-bg"><div id="stamina-fill" class="bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-panel" id="stage-info">
+      <div id="stage-title">Bölüm 1: Kıyı Ormanı</div>
+      <div id="objective-text">Harita parçasını bul ve çıkışa ulaş!</div>
+      <div id="inventory-row">
+        <span class="inv-badge" id="map-badge">🗺️ Harita: 0/1</span>
+        <span class="inv-badge" id="stone-badge">🪨 Taş: 3</span>
+      </div>
+    </div>
+
+    <div id="hud-controls">
+      <button class="icon-btn" id="btn-audio" title="Müziği Aç/Kapat">🔊 Müzik: Açık</button>
+      <button class="icon-btn" id="btn-touch-toggle" title="Dokunmatik Kontroller">📱 Kontrol</button>
+    </div>
+  </div>
+
+  <!-- Uyarı / Bildirim -->
+  <div id="toast">Mesaj</div>
+
+  <!-- Dokunmatik Kontroller -->
+  <div id="touch-layer">
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="action-buttons">
+      <div class="action-row">
+        <button class="touch-btn" id="btn-stone"><span>🪨</span>Taş At</button>
+        <button class="touch-btn" id="btn-interact"><span>✋</span>Topla</button>
+      </div>
+      <div class="action-row">
+        <button class="touch-btn" id="btn-sprint"><span>🏃</span>Koş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Başlangıç Ekranı -->
+  <div class="overlay-modal" id="start-modal">
+    <div class="modal-card">
+      <h1>🏝️ Kayıp Ada: Gölge ve Kaçış</h1>
+      <p>Fırtınadan sağ kurtulup ıssız bir adaya düştün. Adadan kaçmak için 3 farklı bölgedeki <strong>kaçış haritası parçalarını</strong> bulup sahildeki tekneye ulaşmalısın.</p>
+      <div class="rules-box">
+        <ul>
+          <li><strong>Yerli Kabile Savaşçıları:</strong> Görüş alanlarına girersen seni yakalayıp kabile hapishanesine atarlar!</li>
+          <li><strong>Vahşi Hayvanlar:</strong> Kara panter ve yaban domuzları saldırıp canını azaltır.</li>
+          <li><strong>Gizlilik & Taktik:</strong> Koyu yeşil <strong>çalılara saklan</strong>, yerden taş topla ve taş atarak nöbetçilerin dikkatini dağıt.</li>
+          <li><strong>Kontroller (PC):</strong> WASD / Yön Tuşları, <strong>Shift</strong> (Koş), <strong>Q / Tıkla</strong> (Taş At), <strong>E / Boşluk</strong> (Topla).</li>
+          <li><strong>Kontroller (Telefon/Tablet):</strong> Sol alttaki sanal joystick ve sağ alttaki aksiyon tuşları.</li>
+        </ul>
+      </div>
+      <button class="primary-btn" id="start-game-btn">Maceraya Başla</button>
+    </div>
+  </div>
+
+  <!-- Hapishane Ekranı -->
+  <div class="overlay-modal hidden" id="prison-modal">
+    <div class="modal-card">
+      <h2>⛓️ Kabile Hapishanesine Atıldın!</h2>
+      <p id="prison-intro">Yerli savaşçılar seni yakaladı ve bambu kafese kilitledi. Gardiyanlar nöbet tutuyor. Kaçmak için bir taktik seç:</p>
+
+      <div id="tactic-selection" class="tactic-list">
+        <button class="tactic-btn" onclick="startPrisonMinigame('lockpick')">
+          <div class="tactic-title">1. 🦴 Kemik Parçasıyla Kilidi Aç (Refleks)</div>
+          <div class="tactic-desc">Yerdeki sivri kemikle ilkel kilidin pimlerini doğru anda hizala.</div>
+        </button>
+        <button class="tactic-btn" onclick="startPrisonMinigame('distract')">
+          <div class="tactic-title">2. 🔥 Meşaleyi Devirip Muhafızı Kandır (Zamanlama)</div>
+          <div class="tactic-desc">Muhafız arkasını döndüğünde dikkatini dağıtıp kapı mandalını çek.</div>
+        </button>
+        <button class="tactic-btn" onclick="startPrisonMinigame('steal')">
+          <div class="tactic-title">3. 🗝️ Uyuyan Gardiyandan Anahtarı Çal (Sessizlik)</div>
+          <div class="tactic-desc">Gürültü yapmadan basılı tutarak kemerindeki anahtarı yavaşça çek.</div>
+        </button>
+      </div>
+
+      <div id="minigame-area" class="hidden">
+        <h3 id="mg-title" style="color:#f1c40f; margin-bottom:6px;">Mini Oyun</h3>
+        <p id="mg-instruction" style="font-size:13px; margin-bottom:8px;">Talimat</p>
+        <div class="mg-bar-wrap" id="mg-bar-wrap">
+          <div class="mg-target" id="mg-target"></div>
+          <div class="mg-cursor" id="mg-cursor"></div>
+        </div>
+        <div id="mg-status" style="font-size:13px; color:#f1c40f; margin-bottom:10px;">Hazır...</div>
+        <button class="primary-btn" id="mg-action-btn">HAMLE YAP!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bölüm Geçiş / Zafer / Yenilgi Ekranı -->
+  <div class="overlay-modal hidden" id="end-modal">
+    <div class="modal-card">
+      <h1 id="end-title">Bölüm Tamamlandı!</h1>
+      <p id="end-desc">Açıklama</p>
+      <button class="primary-btn" id="end-action-btn">Devam Et</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// WEB AUDIO API: GERİLİMLİ DİNAMİK MÜZİK & SFX
+// ==========================================
+class TensionAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.isPlaying = false;
+    this.isMuted = false;
+    this.step = 0;
+    this.tensionLevel = 0; // 0: sakin gerilim, 1: yüksek tehlike
+    this.timerId = null;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  start() {
+    this.init();
+    if (this.isPlaying) return;
+    this.isPlaying = true;
+    this.scheduleLoop();
+  }
+
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    return !this.isMuted;
+  }
+
+  playDrum(freq, duration, gainVal, type = 'sine') {
+    if (this.isMuted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + duration);
+
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  playPulse(freq, duration, gainVal) {
+    if (this.isMuted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(this.tensionLevel > 0.5 ? 650 : 280, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  playSfx(kind) {
+    if (this.isMuted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    if (kind === 'pickup') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(660, now + 0.08);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+    } else if (kind === 'stone') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.15);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now); osc.stop(now + 0.15);
+    } else if (kind === 'alert') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(330, now + 0.2);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.start(now); osc.stop(now + 0.35);
+    } else if (kind === 'hurt') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+    }
+  }
+
+  scheduleLoop() {
+    if (!this.isPlaying) return;
+    // Gerilim seviyesine göre tempo hızlanır
+    const interval = this.tensionLevel > 0.5 ? 210 : 340;
+
+    // Kabile davul ritmi
+    const pattern = [1, 0, 0.5, 0, 0.8, 0.4, 0, 0.6];
+    const beat = pattern[this.step % pattern.length];
+    if (beat > 0) {
+      this.playDrum(beat === 1 ? 95 : 135, 0.22, beat * 0.22, 'triangle');
+    }
+
+    // Gerilimli bas notaları (Phrygian / karanlık aralıklar)
+    const bassNotes = [73.42, 77.78, 73.42, 65.41, 73.42, 87.31, 77.78, 65.41];
+    if (this.step % 2 === 0 || this.tensionLevel > 0.5) {
+      const note = bassNotes[(this.step / 2 | 0) % bassNotes.length];
+      this.playPulse(note, 0.28, this.tensionLevel > 0.5 ? 0.13 : 0.08);
+    }
+
+    this.step++;
+    this.timerId = setTimeout(() => this.scheduleLoop(), interval);
+  }
+}
+
+const audio = new TensionAudioEngine();
+
+// ==========================================
+// OYUN DURUMU VE HARİTA VERİLERİ
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const STAGES = [
+  {
+    id: 1,
+    name: "Bölüm 1: Kıyı Ormanı",
+    objective: "1. Harita parçasını bul ve doğudaki geçide ulaş!",
+    worldW: 1600,
+    worldH: 1200,
+    bgColor: "#182b1e",
+    nativeCount: 3,
+    animalCount: 2,
+    bushCount: 16,
+    stoneCount: 5,
+    herbCount: 3
+  },
+  {
+    id: 2,
+    name: "Bölüm 2: Kabile Vadisi",
+    objective: "2. Harita parçasını ele geçir ve tapınak kapısına ilerle!",
+    worldW: 1900,
+    worldH: 1400,
+    bgColor: "#1d2818",
+    nativeCount: 5,
+    animalCount: 3,
+    bushCount: 20,
+    stoneCount: 6,
+    herbCount: 4
+  },
+  {
+    id: 3,
+    name: "Bölüm 3: Kayıp Koy & Kaçış Teknesi",
+    objective: "Son harita parçasını al ve iskeledeki tekneye bin!",
+    worldW: 2100,
+    worldH: 1500,
+    bgColor: "#152624",
+    nativeCount: 6,
+    animalCount: 4,
+    bushCount: 22,
+    stoneCount: 7,
+    herbCount: 4
+  }
+];
+
+let gameState = 'START'; // START, PLAYING, PRISON, MODAL
+let currentStageIdx = 0;
+let escapeCount = 0;
+
+const player = {
+  x: 150,
+  y: 600,
+  r: 16,
+  speed: 195,
+  hp: 100,
+  maxHp: 100,
+  stamina: 100,
+  maxStamina: 100,
+  stones: 3,
+  hasMapPiece: false,
+  inBush: false,
+  invulnTimer: 0,
+  facingAngle: 0
+};
+
+let world = {
+  width: 1600,
+  height: 1200,
+  trees: [],
+  bushes: [],
+  items: [], // map, stone, herb
+  natives: [],
+  animals: [],
+  thrownStones: [],
+  noiseRipples: [],
+  exitZone: { x: 1480, y: 600, r: 42 },
+  prisonPos: { x: 800, y: 200 }
+};
+
+// Girdi Kontrolleri
+const keys = {};
+let isTouchSprinting = false;
+let joystickVec = { x: 0, y: 0 };
+let touchControlsVisible = true;
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (gameState === 'PLAYING') {
+    if (e.code === 'KeyQ') throwStoneForward();
+    if (e.code === 'KeyE' || e.code === 'Space') collectNearbyItems();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'PLAYING') return;
+  // Sağ tık veya harita üzerine dokunma ile taş atma
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const cam = getCamera();
+  const worldX = clickX + cam.x;
+  const worldY = clickY + cam.y;
+
+  if (e.button === 2 || e.pointerType === 'mouse') {
+    throwStoneTo(worldX, worldY);
+  }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// Dokunmatik Joystick Mantığı
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyTouchId = null;
+
+joyZone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  updateJoystick(t.clientX, t.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+    }
+  }
+}, { passive: false });
+
+function resetJoystick(e) {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      joyTouchId = null;
+      joystickVec = { x: 0, y: 0 };
+      joyKnob.style.transform = `translate(0px, 0px)`;
+    }
+  }
+}
+joyZone.addEventListener('touchend', resetJoystick);
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+function updateJoystick(clientX, clientY) {
+  const rect = joyZone.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const maxDist = rect.width * 0.36;
+  let dx = clientX - centerX;
+  let dy = clientY - centerY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxDist) {
+    dx = (dx / dist) * maxDist;
+    dy = (dy / dist) * maxDist;
+  }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joystickVec.x = dx / maxDist;
+  joystickVec.y = dy / maxDist;
+}
+
+// Dokunmatik Aksiyon Tuşları
+const btnSprint = document.getElementById('btn-sprint');
+btnSprint.addEventListener('touchstart', (e) => { e.preventDefault(); isTouchSprinting = true; btnSprint.classList.add('active'); });
+btnSprint.addEventListener('touchend', (e) => { e.preventDefault(); isTouchSprinting = false; btnSprint.classList.remove('active'); });
+btnSprint.addEventListener('mousedown', () => { isTouchSprinting = true; btnSprint.classList.add('active'); });
+btnSprint.addEventListener('mouseup', () => { isTouchSprinting = false; btnSprint.classList.remove('active'); });
+
+document.getElementById('btn-stone').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (gameState === 'PLAYING') throwStoneForward();
+});
+document.getElementById('btn-interact').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (gameState === 'PLAYING') collectNearbyItems();
+});
+
+document.getElementById('btn-audio').addEventListener('click', () => {
+  const active = audio.toggleMute();
+  document.getElementById('btn-audio').textContent = active ? '🔊 Müzik: Açık' : '🔇 Müzik: Kapalı';
+});
+
+document.getElementById('btn-touch-toggle').addEventListener('click', () => {
+  touchControlsVisible = !touchControlsVisible;
+  document.getElementById('touch-layer').style.display = touchControlsVisible ? 'block' : 'none';
+});
+
+// Toast Bildirimi
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+
+// ==========================================
+// BÖLÜM OLUŞTURUCU
+// ==========================================
+function loadStage(idx) {
+  currentStageIdx = idx;
+  const cfg = STAGES[idx];
+  world.width = cfg.worldW;
+  world.height = cfg.worldH;
+  world.trees = [];
+  world.bushes = [];
+  world.items = [];
+  world.natives = [];
+  world.animals = [];
+  world.thrownStones = [];
+  world.noiseRipples = [];
+
+  player.x = 140;
+  player.y = world.height / 2;
+  player.hasMapPiece = false;
+  player.inBush = false;
+  player.invulnTimer = 1.5;
+
+  world.exitZone = { x: world.width - 130, y: world.height / 2, r: 45 };
+  world.prisonPos = { x: world.width * 0.5, y: 150 };
+
+  // Ağaçlar (Engeller)
+  for (let i = 0; i < 36; i++) {
+    const tx = 240 + Math.random() * (world.width - 420);
+    const ty = 120 + Math.random() * (world.height - 240);
+    if (Math.hypot(tx - world.prisonPos.x, ty - world.prisonPos.y) > 160) {
+      world.trees.push({ x: tx, y: ty, r: 24 + Math.random() * 14 });
+    }
+  }
+
+  // Saklanma Çalıları
+  for (let i = 0; i < cfg.bushCount; i++) {
+    world.bushes.push({
+      x: 200 + Math.random() * (world.width - 360),
+      y: 120 + Math.random() * (world.height - 240),
+      r: 34
+    });
+  }
+
+  // Harita Parçası (Uzak ve korunan bir noktada)
+  world.items.push({
+    type: 'map',
+    x: world.width * (0.55 + Math.random() * 0.3),
+    y: 180 + Math.random() * (world.height - 360),
+    r: 18,
+    collected: false
+  });
+
+  // Taşlar ve Şifalı Bitkiler
+  for (let i = 0; i < cfg.stoneCount; i++) {
+    world.items.push({
+      type: 'stone',
+      x: 180 + Math.random() * (world.width - 320),
+      y: 100 + Math.random() * (world.height - 200),
+      r: 12,
+      collected: false
+    });
+  }
+  for (let i = 0; i < cfg.herbCount; i++) {
+    world.items.push({
+      type: 'herb',
+      x: 220 + Math.random() * (world.width - 360),
+      y: 100 + Math.random() * (world.height - 200),
+      r: 14,
+      collected: false
+    });
+  }
+
+  // Yerli Kabile Savaşçıları
+  for (let i = 0; i < cfg.nativeCount; i++) {
+    const bx = 420 + (i / cfg.nativeCount) * (world.width - 620);
+    const by = 220 + Math.random() * (world.height - 440);
+    world.natives.push({
+      x: bx,
+      y: by,
+      homeX: bx,
+      homeY: by,
+      r: 17,
+      angle: Math.random() * Math.PI * 2,
+      speed: 95 + idx * 14,
+      chaseSpeed: 168 + idx * 14,
+      viewDist: 210 + idx * 20,
+      viewAngle: 0.68,
+      state: 'PATROL', // PATROL, INVESTIGATE, CHASE
+      targetX: bx,
+      targetY: by,
+      waitTimer: 0
+    });
+  }
+
+  // Vahşi Hayvanlar (Kara Panter & Yaban Domuzu)
+  for (let i = 0; i < cfg.animalCount; i++) {
+    const isPanther = i % 2 === 0;
+    world.animals.push({
+      kind: isPanther ? 'panther' : 'boar',
+      x: 380 + Math.random() * (world.width - 550),
+      y: 160 + Math.random() * (world.height - 320),
+      r: isPanther ? 16 : 18,
+      angle: Math.random() * Math.PI * 2,
+      speed: isPanther ? 150 : 125,
+      aggroRange: isPanther ? 190 : 155,
+      damage: isPanther ? 26 : 18,
+      attackCooldown: 0
+    });
+  }
+
+  updateHud();
+  showToast(`${cfg.name} - Harita parçasını ara!`);
+}
+
+// ==========================================
+// AKSİYONLAR (TAŞ ATMA & TOPLAMA)
+// ==========================================
+function throwStoneForward() {
+  const tx = player.x + Math.cos(player.facingAngle) * 240;
+  const ty = player.y + Math.sin(player.facingAngle) * 240;
+  throwStoneTo(tx, ty);
+}
+
+function throwStoneTo(tx, ty) {
+  if (player.stones <= 0) {
+    showToast("Taşın kalmadı! Yerden taş topla.");
+    return;
+  }
+  player.stones--;
+  updateHud();
+  audio.playSfx('stone');
+
+  const dx = tx - player.x;
+  const dy = ty - player.y;
+  const dist = Math.min(340, Math.hypot(dx, dy));
+  const ang = Math.atan2(dy, dx);
+
+  world.thrownStones.push({
+    x: player.x,
+    y: player.y,
+    endX: player.x + Math.cos(ang) * dist,
+    endY: player.y + Math.sin(ang) * dist,
+    progress: 0
+  });
+}
+
+function collectNearbyItems() {
+  let picked = false;
+  for (const item of world.items) {
+    if (!item.collected && Math.hypot(player.x - item.x, player.y - item.y) < player.r + item.r + 22) {
+      item.collected = true;
+      picked = true;
+      audio.playSfx('pickup');
+      if (item.type === 'map') {
+        player.hasMapPiece = true;
+        showToast("🗺️ Harita parçasını buldun! Şimdi çıkış noktasına git!");
+      } else if (item.type === 'stone') {
+        player.stones += 2;
+        showToast("🪨 +2 Taş topladın!");
+      } else if (item.type === 'herb') {
+        player.hp = Math.min(player.maxHp, player.hp + 35);
+        showToast("🌿 Şifalı bitki kullandın (+35 Can)!");
+      }
+    }
+  }
+  if (picked) updateHud();
+}
+
+// ==========================================
+// HAPİSHANE VE KAÇIŞ MİNİ OYUNLARI
+// ==========================================
+let mgInterval = null;
+let mgProgress = 0;
+let mgDir = 1;
+let mgActiveType = null;
+let mgHoldActive = false;
+
+function capturePlayer() {
+  if (gameState !== 'PLAYING') return;
+  gameState = 'PRISON';
+  audio.playSfx('alert');
+  joystickVec = { x: 0, y: 0 };
+  isTouchSprinting = false;
+
+  document.getElementById('tactic-selection').classList.remove('hidden');
+  document.getElementById('minigame-area').classList.add('hidden');
+  document.getElementById('prison-modal').classList.remove('hidden');
+}
+
+function startPrisonMinigame(type) {
+  mgActiveType = type;
+  clearInterval(mgInterval);
+  document.getElementById('tactic-selection').classList.add('hidden');
+  document.getElementById('minigame-area').classList.remove('hidden');
+
+  const title = document.getElementById('mg-title');
+  const inst = document.getElementById('mg-instruction');
+  const target = document.getElementById('mg-target');
+  const cursor = document.getElementById('mg-cursor');
+  const status = document.getElementById('mg-status');
+  const btn = document.getElementById('mg-action-btn');
+
+  mgProgress = 0;
+  mgDir = 1;
+  mgHoldActive = false;
+
+  // Eski eventleri sıfırla
+  const newBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(newBtn, btn);
+
+  if (type === 'lockpick') {
+    title.textContent = "🦴 Kemikle Kilit Açma";
+    inst.textContent = "Sarı imleç yeşil bölgenin içindeyken 'KİLİDİ ZORLA' butonuna bas!";
+    target.style.left = "38%";
+    target.style.width = "24%";
+    status.textContent = "Doğru anı kolla...";
+    newBtn.textContent = "KİLİDİ ZORLA!";
+
+    mgInterval = setInterval(() => {
+      mgProgress += mgDir * 2.4;
+      if (mgProgress >= 98) { mgProgress = 98; mgDir = -1; }
+      if (mgProgress <= 0) { mgProgress = 0; mgDir = 1; }
+      cursor.style.left = mgProgress + "%";
+    }, 20);
+
+    newBtn.addEventListener('click', () => {
+      clearInterval(mgInterval);
+      if (mgProgress >= 36 && mgProgress <= 63) {
+        finishPrisonEscape("Kilit tık diye açıldı! Sessizce kafesten süzüldün.");
+      } else {
+        failPrisonAttempt("Kemik kırıldı ve ses çıkardı! Başka bir taktik dene.");
+      }
+    });
+
+  } else if (type === 'distract') {
+    title.textContent = "🔥 Meşaleyi Devirip Kandırma";
+    inst.textContent = "Muhafızın dikkati dağıldığında (yeşil alan) 'MANDALI ÇEK' tuşuna bas!";
+    target.style.left = "62%";
+    target.style.width = "26%";
+    status.textContent = "Muhafızın arkasını dönmesini bekle...";
+    newBtn.textContent = "MANDALI ÇEK!";
+
+    mgInterval = setInterval(() => {
+      mgProgress += mgDir * 2.1;
+      if (mgProgress >= 98) { mgProgress = 98; mgDir = -1; }
+      if (mgProgress <= 0) { mgProgress = 0; mgDir = 1; }
+      cursor.style.left = mgProgress + "%";
+    }, 20);
+
+    newBtn.addEventListener('click', () => {
+      clearInterval(mgInterval);
+      if (mgProgress >= 60 && mgProgress <= 89) {
+        finishPrisonEscape("Meşale alev aldı! Muhafız ateşe koşarken sen kaçtın.");
+      } else {
+        failPrisonAttempt("Muhafız seni fark edip mızrağıyla geri itti!");
+      }
+    });
+
+  } else if (type === 'steal') {
+    title.textContent = "🗝️ Uyuyan Gardiyandan Anahtar Çalma";
+    inst.textContent = "Butona BASILI TUTARAK anahtarı çek, ama %85 sınırını aşma!";
+    target.style.left = "65%";
+    target.style.width = "20%";
+    status.textContent = "Basılı tut ve yeşil bölgede bırak!";
+    newBtn.textContent = "BASILI TUT (ANAHTARI ÇEK)";
+
+    const startHold = (e) => { e.preventDefault(); mgHoldActive = true; };
+    const endHold = (e) => {
+      e.preventDefault();
+      if (!mgHoldActive) return;
+      mgHoldActive = false;
+      clearInterval(mgInterval);
+      if (mgProgress >= 65 && mgProgress <= 86) {
+        finishPrisonEscape("Anahtarı tek ses çıkarmadan aldın ve kapıyı açtın!");
+      } else if (mgProgress < 65) {
+        failPrisonAttempt("Anahtarı yeterince çekemedin, elinden kaydı!");
+      } else {
+        failPrisonAttempt("Çok hızlı çektin, gardiyan uyandı!");
+      }
+    };
+
+    newBtn.addEventListener('mousedown', startHold);
+    newBtn.addEventListener('touchstart', startHold, { passive: false });
+    window.addEventListener('mouseup', endHold, { once: true });
+    window.addEventListener('touchend', endHold, { once: true });
+
+    mgInterval = setInterval(() => {
+      if (mgHoldActive) {
+        mgProgress += 1.6;
+        cursor.style.left = Math.min(98, mgProgress) + "%";
+        if (mgProgress > 88) {
+          mgHoldActive = false;
+          clearInterval(mgInterval);
+          failPrisonAttempt("Anahtarlar şıngırdadı ve gardiyan uyandı!");
+        }
+      }
+    }, 25);
+  }
+}
+
+function finishPrisonEscape(msg) {
+  escapeCount++;
+  audio.playSfx('pickup');
+  document.getElementById('prison-modal').classList.add('hidden');
+  player.x = world.prisonPos.x;
+  player.y = world.prisonPos.y + 85;
+  player.invulnTimer = 3.5;
+  // Yakındaki yerlileri uzaklaştır
+  world.natives.forEach(n => {
+    n.state = 'PATROL';
+    n.x = n.homeX;
+    n.y = n.homeY;
+  });
+  gameState = 'PLAYING';
+  showToast("🔓 " + msg);
+}
+
+function failPrisonAttempt(msg) {
+  audio.playSfx('hurt');
+  document.getElementById('minigame-area').classList.add('hidden');
+  document.getElementById('tactic-selection').classList.remove('hidden');
+  document.getElementById('prison-intro').textContent = "❌ " + msg + " Tekrar bir taktik seç:";
+}
+
+// ==========================================
+// GÜNCELLEME DÖNGÜSÜ (FİZİK & YAPAY ZEKA)
+// ==========================================
+function update(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+  // Hareket vektörü hesapla
+  let vx = joystickVec.x;
+  let vy = joystickVec.y;
+  if (keys['KeyW'] || keys['ArrowUp']) vy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) vy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) vx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) vx += 1;
+
+  const mag = Math.hypot(vx, vy);
+  if (mag > 1) { vx /= mag; vy /= mag; }
+
+  const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || isTouchSprinting) && mag > 0.1;
+  let currentSpeed = player.speed;
+
+  if (wantsSprint && player.stamina > 5) {
+    currentSpeed *= 1.58;
+    player.stamina = Math.max(0, player.stamina - 32 * dt);
+  } else {
+    player.stamina = Math.min(player.maxStamina, player.stamina + 18 * dt);
+  }
+
+  if (mag > 0.05) {
+    player.facingAngle = Math.atan2(vy, vx);
+    let nextX = player.x + vx * currentSpeed * dt;
+    let nextY = player.y + vy * currentSpeed * dt;
+
+    // Dünya sınırları
+    nextX = Math.max(player.r, Math.min(world.width - player.r, nextX));
+    nextY = Math.max(player.r, Math.min(world.height - player.r, nextY));
+
+    // Ağaç çarpışması
+    for (const t of world.trees) {
+      const dx = nextX - t.x;
+      const dy = nextY - t.y;
+      const d = Math.hypot(dx, dy);
+      const minD = player.r + t.r * 0.65;
+      if (d < minD && d > 0) {
+        nextX = t.x + (dx / d) * minD;
+        nextY = t.y + (dy / d) * minD;
+      }
+    }
+
+    player.x = nextX;
+    player.y = nextY;
+  }
+
+  // Çalı kontrolü (Gizlilik)
+  player.inBush = false;
+  for (const b of world.bushes) {
+    if (Math.hypot(player.x - b.x, player.y - b.y) < b.r) {
+      player.inBush = true;
+      break;
+    }
+  }
+
+  // Otomatik yakın eşya toplama
+  collectNearbyItems();
+
+  // Atılan taşların hareketi ve ses dalgası
+  for (let i = world.thrownStones.length - 1; i >= 0; i--) {
+    const s = world.thrownStones[i];
+    s.progress += dt * 3.2;
+    if (s.progress >= 1) {
+      world.noiseRipples.push({ x: s.endX, y: s.endY, r: 10, maxR: 260, alpha: 1 });
+      // Yakındaki yerlilerin dikkatini dağıt
+      for (const n of world.natives) {
+        if (Math.hypot(n.x - s.endX, n.y - s.endY) < 320 && n.state !== 'CHASE') {
+          n.state = 'INVESTIGATE';
+          n.targetX = s.endX;
+          n.targetY = s.endY;
+          n.waitTimer = 3.5;
+        }
+      }
+      world.thrownStones.splice(i, 1);
+    }
+  }
+
+  // Ses dalgaları animasyonu
+  for (let i = world.noiseRipples.length - 1; i >= 0; i--) {
+    const rp = world.noiseRipples[i];
+    rp.r += 240 * dt;
+    rp.alpha -= 1.1 * dt;
+    if (rp.alpha <= 0) world.noiseRipples.splice(i, 1);
+  }
+
+  let maxDanger = 0;
+
+  // Yerli Kabile Savaşçıları Yapay Zekası
+  for (const n of world.natives) {
+    const distToPlayer = Math.hypot(player.x - n.x, player.y - n.y);
+    const angleToPlayer = Math.atan2(player.y - n.y, player.x - n.x);
+    let angleDiff = Math.abs(normalizeAngle(angleToPlayer - n.angle));
+
+    const canSeePlayer = !player.inBush &&
+                         player.invulnTimer <= 0 &&
+                         distToPlayer < n.viewDist &&
+                         angleDiff < n.viewAngle;
+
+    if (canSeePlayer) {
+      if (n.state !== 'CHASE') audio.playSfx('alert');
+      n.state = 'CHASE';
+      n.targetX = player.x;
+      n.targetY = player.y;
+    }
+
+    if (n.state === 'CHASE') {
+      maxDanger = 1;
+      n.targetX = player.x;
+      n.targetY = player.y;
+      moveEntityTowards(n, n.targetX, n.targetY, n.chaseSpeed, dt);
+
+      if (distToPlayer < player.r + n.r + 4 && player.invulnTimer <= 0) {
+        capturePlayer();
+        return;
+      }
+      if (player.inBush && distToPlayer > 110) {
+        n.state = 'INVESTIGATE';
+        n.waitTimer = 2.5;
+      }
+    } else if (n.state === 'INVESTIGATE') {
+      maxDanger = Math.max(maxDanger, 0.6);
+      const d = moveEntityTowards(n, n.targetX, n.targetY, n.speed * 1.2, dt);
+      if (d < 15) {
+        n.angle += 2.2 * dt;
+        n.waitTimer -= dt;
+        if (n.waitTimer <= 0) n.state = 'PATROL';
+      }
+    } else {
+      // Devriye
+      if (distToPlayer < 260) maxDanger = Math.max(maxDanger, 0.4);
+      const d = moveEntityTowards(n, n.targetX, n.targetY, n.speed * 0.75, dt);
+      if (d < 15) {
+        n.waitTimer -= dt;
+        if (n.waitTimer <= 0) {
+          const randAng = Math.random() * Math.PI * 2;
+          const randRad = 80 + Math.random() * 140;
+          n.targetX = Math.max(80, Math.min(world.width - 80, n.homeX + Math.cos(randAng) * randRad));
+          n.targetY = Math.max(80, Math.min(world.height - 80, n.homeY + Math.sin(randAng) * randRad));
+          n.waitTimer = 1.2 + Math.random() * 1.5;
+        }
+      }
+    }
+  }
+
+  // Vahşi Hayvanlar Yapay Zekası
+  for (const a of world.animals) {
+    if (a.attackCooldown > 0) a.attackCooldown -= dt;
+    const dist = Math.hypot(player.x - a.x, player.y - a.y);
+
+    if (!player.inBush && dist < a.aggroRange && player.invulnTimer <= 0) {
+      maxDanger = Math.max(maxDanger, 0.8);
+      moveEntityTowards(a, player.x, player.y, a.speed, dt);
+      if (dist < player.r + a.r + 4 && a.attackCooldown <= 0) {
+        a.attackCooldown = 1.3;
+        player.hp = Math.max(0, player.hp - a.damage);
+        audio.playSfx('hurt');
+        updateHud();
+        showToast(a.kind === 'panther' ? "🐆 Kara panter saldırdı!" : "🐗 Yaban domuzu çarptı!");
+        if (player.hp <= 0) {
+          triggerGameOver();
+          return;
+        }
+      }
+    } else {
+      // Rastgele dolaşma
+      a.angle += (Math.random() - 0.5) * 1.8 * dt;
+      a.x += Math.cos(a.angle) * (a.speed * 0.45) * dt;
+      a.y += Math.sin(a.angle) * (a.speed * 0.45) * dt;
+      if (a.x < 60 || a.x > world.width - 60) a.angle = Math.PI - a.angle;
+      if (a.y < 60 || a.y > world.height - 60) a.angle = -a.angle;
+    }
+  }
+
+  audio.tensionLevel = maxDanger;
+  updateHud();
+
+  // Bölüm Çıkış Kontrolü
+  const distExit = Math.hypot(player.x - world.exitZone.x, player.y - world.exitZone.y);
+  if (distExit < world.exitZone.r) {
+    if (player.hasMapPiece) {
+      completeStage();
+    } else {
+      showToast("⚠️ Önce bu bölgedeki harita parçasını bulmalısın!");
+    }
+  }
+}
+
+function moveEntityTowards(ent, tx, ty, speed, dt) {
+  const dx = tx - ent.x;
+  const dy = ty - ent.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 2) {
+    ent.angle = Math.atan2(dy, dx);
+    ent.x += (dx / dist) * speed * dt;
+    ent.y += (dy / dist) * speed * dt;
+  }
+  return dist;
+}
+
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function updateHud() {
+  document.getElementById('hp-fill').style.width = (player.hp / player.maxHp * 100) + '%';
+  document.getElementById('stamina-fill').style.width = (player.stamina / player.maxStamina * 100) + '%';
+  const cfg = STAGES[currentStageIdx];
+  document.getElementById('stage-title').textContent = cfg.name;
+  document.getElementById('objective-text').textContent = player.hasMapPiece
+    ? "✅ Harita tamam! Parlayan çıkış noktasına koş!"
+    : cfg.objective;
+  document.getElementById('map-badge').textContent = `🗺️ Harita: ${player.hasMapPiece ? '1/1' : '0/1'}`;
+  document.getElementById('stone-badge').textContent = `🪨 Taş: ${player.stones}`;
+}
+
+function completeStage() {
+  gameState = 'MODAL';
+  audio.playSfx('pickup');
+  const modal = document.getElementById('end-modal');
+  const title = document.getElementById('end-title');
+  const desc = document.getElementById('end-desc');
+  const btn = document.getElementById('end-action-btn');
+
+  if (currentStageIdx < STAGES.length - 1) {
+    title.textContent = `🎉 ${STAGES[currentStageIdx].name} Geçildi!`;
+    desc.textContent = "Harita parçasını aldın ve kabile sınırını aştın. Sıradaki bölge daha tehlikeli olacak!";
+    btn.textContent = "Sonraki Bölüme Geç";
+    btn.onclick = () => {
+      modal.classList.add('hidden');
+      gameState = 'PLAYING';
+      loadStage(currentStageIdx + 1);
+    };
+  } else {
+    title.textContent = "⛵ ADADAN KAÇMAYI BAŞARDIN!";
+    desc.textContent = `3 harita parçasını birleştirip rotayı çözdün ve tekneyle açık denize açıldın! (Hapisten kaçış sayısı: ${escapeCount})`;
+    btn.textContent = "Yeniden Oyna";
+    btn.onclick = () => {
+      modal.classList.add('hidden');
+      resetFullGame();
+    };
+  }
+  modal.classList.remove('hidden');
+}
+
+function triggerGameOver() {
+  gameState = 'MODAL';
+  const modal = document.getElementById('end-modal');
+  document.getElementById('end-title').textContent = "💀 Vahşi Doğaya Yenik Düştün";
+  document.getElementById('end-desc').textContent = "Canın tükendi. Çalılara gizlenerek ve şifalı bitkileri toplayarak tekrar dene!";
+  const btn = document.getElementById('end-action-btn');
+  btn.textContent = "Tekrar Dene";
+  btn.onclick = () => {
+    modal.classList.add('hidden');
+    resetFullGame();
+  };
+  modal.classList.remove('hidden');
+}
+
+function resetFullGame() {
+  player.hp = 100;
+  player.stamina = 100;
+  player.stones = 3;
+  escapeCount = 0;
+  gameState = 'PLAYING';
+  loadStage(0);
+}
+
+// ==========================================
+// ÇİZİM (RENDER) MOTORU
+// ==========================================
+function getCamera() {
+  const cx = Math.max(0, Math.min(world.width - canvas.width, player.x - canvas.width / 2));
+  const cy = Math.max(0, Math.min(world.height - canvas.height, player.y - canvas.height / 2));
+  return { x: cx, y: cy };
+}
+
+function draw() {
+  const cfg = STAGES[currentStageIdx];
+  ctx.fillStyle = cfg.bgColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const cam = getCamera();
+  ctx.save();
+  ctx.translate(-cam.x, -cam.y);
+
+  // Zemin dokusu (ızgara / çim detayları)
+  ctx.strokeStyle = "rgba(255,255,255,0.03)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < world.width; x += 80) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.height); ctx.stroke();
+  }
+  for (let y = 0; y < world.height; y += 80) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.width, y); ctx.stroke();
+  }
+
+  // Kabile Hapishanesi Kafesi (Görsel)
+  ctx.strokeStyle = "#8d6e63";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(world.prisonPos.x - 45, world.prisonPos.y - 45, 90, 90);
+  ctx.fillStyle = "rgba(141, 110, 99, 0.2)";
+  ctx.fillRect(world.prisonPos.x - 45, world.prisonPos.y - 45, 90, 90);
+  ctx.fillStyle = "#d7ccc8";
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("KABİLE HAPİSHANESİ", world.prisonPos.x, world.prisonPos.y - 52);
+
+  // Çıkış Bölgesi / Kaçış Teknesi
+  const ez = world.exitZone;
+  ctx.beginPath();
+  ctx.arc(ez.x, ez.y, ez.r, 0, Math.PI * 2);
+  ctx.fillStyle = player.hasMapPiece ? "rgba(46, 204, 113, 0.28)" : "rgba(241, 196, 15, 0.14)";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = player.hasMapPiece ? "#2ecc71" : "#f1c40f";
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText(currentStageIdx === 2 ? "⛵ KAÇIŞ TEKNESİ" : "🚩 SONRAKİ BÖLGE", ez.x, ez.y + 4);
+
+  // Eşyalar (Harita, Taş, Şifalı Bitki)
+  for (const item of world.items) {
+    if (item.collected) continue;
+    if (item.type === 'map') {
+      // Parlayan Harita Parçası
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, item.r + 8 + Math.sin(Date.now() / 200) * 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(241, 196, 15, 0.25)";
+      ctx.fill();
+      ctx.fillStyle = "#f4d03f";
+      ctx.fillRect(item.x - 12, item.y - 9, 24, 18);
+      ctx.strokeStyle = "#7e5109";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(item.x - 12, item.y - 9, 24, 18);
+      ctx.fillStyle = "#c0392b";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("X", item.x, item.y + 4);
+    } else if (item.type === 'stone') {
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#95a5a6";
+      ctx.fill();
+    } else if (item.type === 'herb') {
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#2ecc71";
+      ctx.fill();
+    }
+  }
+
+  // Saklanma Çalıları
+  for (const b of world.bushes) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(22, 82, 42, 0.78)";
+    ctx.fill();
+    ctx.strokeStyle = "#27ae60";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Yerli Kabile Savaşçıları ve Görüş Konileri
+  for (const n of world.natives) {
+    // Görüş Konisi
+    ctx.beginPath();
+    ctx.moveTo(n.x, n.y);
+    ctx.arc(n.x, n.y, n.viewDist, n.angle - n.viewAngle, n.angle + n.viewAngle);
+    ctx.closePath();
+    ctx.fillStyle = n.state === 'CHASE'
+      ? "rgba(231, 76, 60, 0.28)"
+      : (n.state === 'INVESTIGATE' ? "rgba(243, 156, 18, 0.22)" : "rgba(241, 196, 15, 0.13)");
+    ctx.fill();
+
+    // Savaşçı Gövdesi
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#c0392b";
+    ctx.fill();
+    ctx.strokeStyle = "#f1c40f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Mızrak
+    ctx.beginPath();
+    ctx.moveTo(n.x, n.y);
+    ctx.lineTo(n.x + Math.cos(n.angle) * 28, n.y + Math.sin(n.angle) * 28);
+    ctx.strokeStyle = "#ecf0f1";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Vahşi Hayvanlar
+  for (const a of world.animals) {
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+    ctx.fillStyle = a.kind === 'panther' ? "#1c1c1c" : "#6e472b";
+    ctx.fill();
+    ctx.strokeStyle = a.kind === 'panther' ? "#9b59b6" : "#d35400";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Havadaki Taşlar ve Ses Dalgaları
+  for (const s of world.thrownStones) {
+    const cx = s.x + (s.endX - s.x) * s.progress;
+    const cy = s.y + (s.endY - s.y) * s.progress - Math.sin(s.progress * Math.PI) * 35;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#bdc3c7";
+    ctx.fill();
+  }
+  for (const rp of world.noiseRipples) {
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${rp.alpha})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Oyuncu (Kazazede)
+  ctx.save();
+  ctx.globalAlpha = player.inBush ? 0.45 : (player.invulnTimer > 0 ? 0.65 : 1);
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#3498db";
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Bakış yönü göstergesi
+  ctx.beginPath();
+  ctx.moveTo(player.x, player.y);
+  ctx.lineTo(player.x + Math.cos(player.facingAngle) * 20, player.y + Math.sin(player.facingAngle) * 20);
+  ctx.strokeStyle = "#f1c40f";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+
+  if (player.inBush) {
+    ctx.fillStyle = "#2ecc71";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText("GİZLENDİ", player.x, player.y - 24);
+  }
+
+  // Ağaçlar (Üst katman gölgelik)
+  for (const t of world.trees) {
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#0e3b1e";
+    ctx.fill();
+    ctx.strokeStyle = "#196f3d";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Harita Parçası Yön Oku (Oyuncu henüz bulmadıysa)
+  const mapItem = world.items.find(i => i.type === 'map' && !i.collected);
+  const guideTarget = mapItem ? mapItem : world.exitZone;
+  const gAng = Math.atan2(guideTarget.y - player.y, guideTarget.x - player.x);
+  ctx.beginPath();
+  ctx.arc(player.x + Math.cos(gAng) * 34, player.y + Math.sin(gAng) * 34, 5, 0, Math.PI * 2);
+  ctx.fillStyle = mapItem ? "#f1c40f" : "#2ecc71";
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ==========================================
+// ANA OYUN DÖNGÜSÜ
+// ==========================================
+let lastTime = performance.now();
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+document.getElementById('start-game-btn').addEventListener('click', () => {
+  document.getElementById('start-modal').classList.add('hidden');
+  audio.start();
+  resetFullGame();
+});
+
+loadStage(0);
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
